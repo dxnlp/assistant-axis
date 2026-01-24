@@ -22,7 +22,7 @@ fi
 # Activate virtual environment
 source "$VENV_DIR/bin/activate"
 
-# Parse arguments
+# Parse arguments (support either a config file or a named preset).
 CONFIG_FILE=""
 PRESET=""
 NUM_SAMPLES=""
@@ -77,7 +77,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Default values
+# Default values if not provided via flags.
 NUM_SAMPLES="${NUM_SAMPLES:-10}"
 INCLUDE_CLAUDE="${INCLUDE_CLAUDE:-false}"
 
@@ -85,6 +85,7 @@ INCLUDE_CLAUDE="${INCLUDE_CLAUDE:-false}"
 cd "$PROJECT_ROOT"
 
 if [ -n "$CONFIG_FILE" ]; then
+    # Inline Python keeps CLI minimal while still reusing config parsing utilities.
     echo "Running experiment from config: $CONFIG_FILE"
     python -c "
 from assistant_axis.experiments import run_experiment, ExperimentConfig
@@ -94,6 +95,7 @@ result = run_experiment(config)
 print(result.summary())
 "
 elif [ -n "$PRESET" ]; then
+    # Presets map short names to helper functions for quick experiment setup.
     echo "Running preset experiment: $PRESET"
     echo "Samples: $NUM_SAMPLES"
     echo "Include Claude: $INCLUDE_CLAUDE"

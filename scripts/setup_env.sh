@@ -19,6 +19,7 @@ echo ""
 
 # Check if venv already exists
 if [ -d "$VENV_DIR" ]; then
+    # Prompt before deleting existing env to avoid accidental data loss.
     echo "Virtual environment already exists at $VENV_DIR"
     read -p "Do you want to recreate it? (y/N) " -n 1 -r
     echo
@@ -31,7 +32,7 @@ if [ -d "$VENV_DIR" ]; then
     fi
 fi
 
-# Create virtual environment
+# Create virtual environment in the project root for reproducibility.
 echo "Creating virtual environment..."
 python3 -m venv "$VENV_DIR"
 

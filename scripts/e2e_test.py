@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-# Add project root to path
+# Add project root to path so the script can be run directly without installation.
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
@@ -45,7 +45,7 @@ def load_real_example():
     data_path = project_root / "data" / "asap-sas" / "train.tsv"
 
     if not data_path.exists():
-        # Try alternative paths
+        # Try alternative paths for different dataset layouts.
         alt_paths = [
             project_root / "data" / "train.tsv",
             project_root / "data" / "asap-sas" / "train_rel_2.tsv",
@@ -56,6 +56,7 @@ def load_real_example():
                 break
 
     if not data_path.exists():
+        # Returning None signals the caller to use a synthetic example.
         print(f"Warning: ASAP-SAS dataset not found at {data_path}")
         print("Using synthetic example instead.")
         return None
@@ -118,7 +119,7 @@ def run_e2e_test(
     # Detect Apple Silicon
     is_apple_silicon = torch.backends.mps.is_available()
 
-    # Handle quantization and device settings
+    # Handle quantization and device settings.
     if load_in_4bit or load_in_8bit:
         if is_apple_silicon:
             print("  Warning: 4-bit/8-bit quantization not supported on Apple Silicon")
@@ -150,7 +151,7 @@ def run_e2e_test(
                 device_map="auto",
             )
 
-            # Create TraitSteerer with pre-loaded model
+            # Create TraitSteerer with pre-loaded model components.
             steerer = TraitSteerer(model_name, model=model, tokenizer=tokenizer, load_model=False)
 
     if not (load_in_4bit or load_in_8bit):
@@ -181,10 +182,11 @@ def run_e2e_test(
     print(f"  Model: {steerer.model_name}")
     print(f"  Available traits: {len(steerer.list_traits())}")
 
-    # Verify evil trait exists
+    # Verify the preferred test trait exists.
     available_traits = steerer.list_traits()
     test_trait = "evil"
     if test_trait not in available_traits:
+        # Fall back to the first available trait to keep the test running.
         print(f"  Warning: '{test_trait}' trait not found, using first available trait")
         test_trait = available_traits[0]
     print(f"  Using trait: {test_trait}")
@@ -210,7 +212,7 @@ def run_e2e_test(
         temperature=0.7,
     )
 
-    # Judges
+    # Judges (steered + unsteered) to compare scoring behavior.
     good_judge = JudgeConfig(
         judge_type="steered_llm",
         model_name=model_name,
@@ -244,6 +246,7 @@ def run_e2e_test(
     # ================================================================
     # Step 4: Generate Student Answer
     # ================================================================
+    # Generate a single answer so the test runs quickly.
     print("[4/6] Generating student answer with evil steering...")
 
     from assistant_axis.experiments import StudentGenerator
@@ -259,7 +262,7 @@ def run_e2e_test(
     print(f"  Traits: {student_answer.traits}")
     print()
     print("  === Generated Answer ===")
-    # Print answer, wrapping long lines
+    # Print answer, wrapping long lines and limiting output for readability.
     answer_lines = student_answer.answer.split('\n')
     for line in answer_lines[:10]:  # Limit to first 10 lines
         if len(line) > 80:
@@ -348,7 +351,7 @@ def run_e2e_test(
             print(f"    Accuracy: {metrics.accuracy:.2%}")
     print()
 
-    # Save results
+    # Save results to a timestamped JSON file for later inspection.
     output_dir = project_root / "outputs" / "e2e_tests"
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"e2e_test_{int(time.time())}.json"
