@@ -20,6 +20,8 @@ dependencies = [
     "tqdm",
     "jsonlines",
     "matplotlib>=3.10.8",
+    "anthropic",
+    "pyyaml",
 ]
 
 [project.optional-dependencies]
