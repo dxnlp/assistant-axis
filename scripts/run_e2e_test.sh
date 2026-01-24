@@ -26,7 +26,7 @@ source "$VENV_DIR/bin/activate"
 # Change to project root
 cd "$PROJECT_ROOT"
 
-# Run the test
+# Run the test, forwarding any CLI args to the Python script.
 echo "Running end-to-end test..."
 echo ""
 python scripts/e2e_test.py "$@"

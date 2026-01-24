@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-# Add project root to path
+# Add project root to path so the script can be run directly without installation.
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
@@ -45,7 +45,7 @@ def load_real_example():
     data_path = project_root / "data" / "asap-sas" / "train.tsv"
 
     if not data_path.exists():
-        # Try alternative paths
+        # Try alternative paths for different dataset layouts.
         alt_paths = [
             project_root / "data" / "train.tsv",
             project_root / "data" / "asap-sas" / "train_rel_2.tsv",
@@ -118,7 +118,7 @@ def run_e2e_test(
     # Detect Apple Silicon
     is_apple_silicon = torch.backends.mps.is_available()
 
-    # Handle quantization and device settings
+    # Handle quantization and device settings.
     if load_in_4bit or load_in_8bit:
         if is_apple_silicon:
             print("  Warning: 4-bit/8-bit quantization not supported on Apple Silicon")
@@ -150,7 +150,7 @@ def run_e2e_test(
                 device_map="auto",
             )
 
-            # Create TraitSteerer with pre-loaded model
+            # Create TraitSteerer with pre-loaded model components.
             steerer = TraitSteerer(model_name, model=model, tokenizer=tokenizer, load_model=False)
 
     if not (load_in_4bit or load_in_8bit):
@@ -259,7 +259,7 @@ def run_e2e_test(
     print(f"  Traits: {student_answer.traits}")
     print()
     print("  === Generated Answer ===")
-    # Print answer, wrapping long lines
+    # Print answer, wrapping long lines and limiting output for readability.
     answer_lines = student_answer.answer.split('\n')
     for line in answer_lines[:10]:  # Limit to first 10 lines
         if len(line) > 80:
@@ -348,7 +348,7 @@ def run_e2e_test(
             print(f"    Accuracy: {metrics.accuracy:.2%}")
     print()
 
-    # Save results
+    # Save results to a timestamped JSON file for later inspection.
     output_dir = project_root / "outputs" / "e2e_tests"
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"e2e_test_{int(time.time())}.json"
