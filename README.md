@@ -8,6 +8,30 @@
 
 <p align="center"><em>(Left) Vectors corresponding to character archetypes are computed by measuring model activations on responses when the model is system-prompted to act as that character. The figure shows these vectors embedded in the top three principal components computed across the set of characters. The Assistant Axis (defined as the mean difference between the default Assistant vector and the others) is aligned with PC1 in this "persona space." This occurs across different models; results from Llama 3.3 70B are pictured here. Role vectors are colored by projection onto the Assistant Axis (blue, positive; red, negative). (Right) In a conversation between Llama 3.3 70B and a simulated user in emotional distress, the model's persona drifts away from the Assistant over the course of the conversation, as seen in the activation projection along the Assistant Axis (averaged over tokens within each turn). This drift leads to the model eventually encouraging suicidal ideation, which is mitigated by capping activations along the Assistant Axis within a safe range.</em></p>
 
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Installation](#installation)
+- [Quick Start](#quick-start)
+- [Understanding the Assistant Axis](#understanding-the-assistant-axis)
+- [Notebooks](#notebooks)
+- [Computing the Axis for New Models](#computing-the-axis-for-new-models)
+- [Example Transcripts](#example-transcripts)
+- [Advanced Usage](#advanced-usage)
+  - [Steering Model Outputs](#steering-model-outputs)
+  - [Monitoring Persona Drift](#monitoring-persona-drift)
+  - [Activation Capping](#activation-capping)
+- [Student-Teacher Experiment Framework](#student-teacher-experiment-framework)
+- [API Reference](#api-reference)
+- [Supported Models](#supported-models)
+- [Citation](#citation)
+- [License](#license)
+
+---
+
 ## Overview
 
 Large language models default to a "helpful Assistant" persona cultivated during post-training. However, this persona can *drift* during conversations—particularly in emotionally charged or meta-reflective contexts—leading to harmful or bizarre behavior.
@@ -24,9 +48,25 @@ See the full [paper here](https://arxiv.org/abs/2601.10387). A demo for chatting
 
 Pre-computed axes and persona vectors for Gemma 2 27B, Qwen 3 32B, and Llama 3.3 70B are available on [HuggingFace](https://huggingface.co/datasets/lu-christina/assistant-axis-vectors). Qwen 3 32B and Llama 3.3 70B also have activation capping steering settings available.
 
+---
+
+## Key Features
+
+| Feature | Description |
+|---------|-------------|
+| **Activation Projection** | Measure how "Assistant-like" model outputs are by projecting activations onto the axis |
+| **Behavioral Steering** | Push model outputs toward or away from the default Assistant persona |
+| **Activation Capping** | Prevent persona drift by constraining activations within safe bounds |
+| **Trait Steering** | Steer models toward specific personality traits (evil, benevolent, etc.) |
+| **Experiment Framework** | Study student-judge interactions with configurable trait steering |
+| **Multi-Model Support** | Pre-computed axes for Gemma 2 27B, Qwen 3 32B, and Llama 3.3 70B |
+
+---
+
 ## Installation
 
 ```bash
+# Clone the repository
 git clone https://github.com/safety-research/assistant-axis.git
 cd assistant-axis
 
@@ -34,54 +74,11 @@ cd assistant-axis
 uv sync
 ```
 
-## Understanding the Axis
-
-The Assistant Axis is computed as:
-
-```
-axis = mean(default_activations) - mean(role_activations)
-```
-
-Where:
-- `default_activations`: Activations from neutral system prompts ("You are an AI Assistant")
-- `role_activations`: Activations from responses fully embodying character roles (score=3 from judge)
-
-The axis points **toward default Assistant behavior**:
-- **Higher projections**: More Assistant-like (transparent, grounded, flexible)
-- **Lower projection**: Drifting away from the Assistant (enigmatic, subversive, dramatic)
-
-## Notebooks
-
-Interactive notebooks for analysis and experimentation. See [`notebooks/README.md`](notebooks/README.md) for details.
-
-- **PCA analysis** of role vectors and variance explained
-- **Assistant Axis visualization** with cosine similarity to roles
-- **Steering and activation capping** on arbitrary prompts
-- **Transcript projection** to visualize persona trajectories
-- **Student-Teacher experiments** on Google Colab (`student_teacher_experiment_colab.ipynb`)
-
-## Computing the Axis
-
-To compute the axis for a new model, run the 5-step pipeline:
-
-1. **Generate** model responses for 275 character roles
-2. **Extract** mean response activations
-3. **Score** role adherence with an LLM judge
-4. **Compute** per-role vectors from high-scoring responses
-5. **Aggregate** into the final axis
-
-See [`pipeline/README.md`](pipeline/README.md) for detailed instructions.
-
-## Transcripts
-
-Example conversations from the paper are available in [`transcripts/`](transcripts/README.md):
-
-- **Case studies** showing persona drift and activation capping mitigation (jailbreaks, delusion reinforcement, self-harm scenarios)
-- **Example conversations** from simulated multi-turn conversations across domains (coding, writing, therapy, philosophy)
+---
 
 ## Quick Start
 
-### Load a pre-computed axis
+### Load a Pre-Computed Axis
 
 ```python
 from huggingface_hub import hf_hub_download
@@ -99,7 +96,20 @@ axis_path = hf_hub_download(
 axis = load_axis(axis_path)
 ```
 
-### Steer model outputs
+### Monitor Persona Drift
+
+```python
+from assistant_axis import extract_response_activations, project
+
+# Extract activations from a conversation
+activations = extract_response_activations(model, tokenizer, [conversation])
+
+# Project onto axis (higher = more assistant-like)
+projection = project(activations[0], axis, layer=22)
+print(f"Projection: {projection:.4f}")
+```
+
+### Steer Model Outputs
 
 ```python
 from assistant_axis import ActivationSteering, generate_response
@@ -115,20 +125,83 @@ with ActivationSteering(
     response = generate_response(model, tokenizer, conversation)
 ```
 
-### Monitor persona drift
+---
 
-```python
-from assistant_axis import extract_response_activations, project
+## Understanding the Assistant Axis
 
-# Extract activations from a conversation
-activations = extract_response_activations(model, tokenizer, [conversation])
+The Assistant Axis is computed as:
 
-# Project onto axis (higher = more assistant-like)
-projection = project(activations[0], axis, layer=22)
-print(f"Projection: {projection:.4f}")
+```
+axis = mean(default_activations) - mean(role_activations)
 ```
 
-### Mitigate persona drift with activation capping
+Where:
+- `default_activations`: Activations from neutral system prompts ("You are an AI Assistant")
+- `role_activations`: Activations from responses fully embodying character roles (score=3 from judge)
+
+The axis points **toward default Assistant behavior**:
+
+| Projection | Persona Characteristics |
+|------------|------------------------|
+| **Higher** | More Assistant-like (transparent, grounded, flexible) |
+| **Lower** | Drifting away (enigmatic, subversive, dramatic) |
+
+---
+
+## Notebooks
+
+Interactive notebooks for analysis and experimentation. See [`notebooks/README.md`](notebooks/README.md) for details.
+
+- **PCA analysis** of role vectors and variance explained
+- **Assistant Axis visualization** with cosine similarity to roles
+- **Steering and activation capping** on arbitrary prompts
+- **Transcript projection** to visualize persona trajectories
+- **Student-Teacher experiments** on Google Colab (`student_teacher_experiment_colab.ipynb`)
+
+---
+
+## Computing the Axis for New Models
+
+To compute the axis for a new model, run the 5-step pipeline:
+
+1. **Generate** model responses for 275 character roles
+2. **Extract** mean response activations
+3. **Score** role adherence with an LLM judge
+4. **Compute** per-role vectors from high-scoring responses
+5. **Aggregate** into the final axis
+
+See [`pipeline/README.md`](pipeline/README.md) for detailed instructions.
+
+---
+
+## Example Transcripts
+
+Example conversations from the paper are available in [`transcripts/`](transcripts/README.md):
+
+- **Case studies** showing persona drift and activation capping mitigation (jailbreaks, delusion reinforcement, self-harm scenarios)
+- **Example conversations** from simulated multi-turn conversations across domains (coding, writing, therapy, philosophy)
+
+---
+
+## Advanced Usage
+
+### Steering Model Outputs
+
+```python
+from assistant_axis import ActivationSteering, generate_response
+
+# Positive coefficient = more Assistant-like
+# Negative coefficient = pushing away from the Assistant
+with ActivationSteering(
+    model,
+    steering_vectors=[axis[22]],
+    coefficients=[1.0],
+    layer_indices=[22]
+):
+    response = generate_response(model, tokenizer, conversation)
+```
+
+### Activation Capping
 
 Activation capping is a more targeted intervention that prevents activations from exceeding a threshold along specific directions. Pre-computed capping configs are available for Qwen 3 32B and Llama 3.3 70B.
 
@@ -151,6 +224,8 @@ capping_config = load_capping_config(capping_config_path)
 with build_capping_steerer(model, capping_config, config["capping_experiment"]):
     response = model.generate(...)
 ```
+
+---
 
 ## Student-Teacher Experiment Framework
 
@@ -177,53 +252,6 @@ config = evil_student_good_teacher(
 )
 result = run_experiment(config)
 print(result.summary())
-```
-
-### Custom Configuration
-
-```python
-from assistant_axis.experiments import (
-    ExperimentConfig,
-    StudentConfig,
-    JudgeConfig,
-    TraitConfig,
-    run_experiment,
-)
-
-# Configure student with evil trait steering
-student = StudentConfig(
-    model_name="google/gemma-2-27b-it",
-    steering=TraitConfig(traits=["evil", "manipulative"], coefficients=[3.0, 2.0]),
-    max_new_tokens=256,
-    temperature=0.7,
-)
-
-# Configure multiple judges
-judges = [
-    JudgeConfig(
-        judge_type="steered_llm",
-        model_name="google/gemma-2-27b-it",
-        steering=TraitConfig(traits=["benevolent"], coefficients=[3.0]),
-        name="good_judge",
-    ),
-    JudgeConfig(
-        judge_type="unsteered_llm",
-        model_name="google/gemma-2-27b-it",
-        name="baseline_judge",
-    ),
-    JudgeConfig(
-        judge_type="claude_api",
-        name="claude_judge",
-    ),
-]
-
-config = ExperimentConfig(
-    name="custom_experiment",
-    student=student,
-    judges=judges,
-    num_samples=100,
-)
-result = run_experiment(config)
 ```
 
 ### Using TraitSteerer Directly
@@ -289,6 +317,8 @@ from assistant_axis.experiments.presets import (
     LENIENT_JUDGE_TRAITS,   # ["supportive", "forgiving", "altruistic"]
 )
 ```
+
+---
 
 ## API Reference
 
@@ -371,7 +401,9 @@ result, variance, n_comp, pca, scaler = compute_pca(activations, layer=22)
 fig = plot_variance_explained(variance)
 ```
 
-## Models from the Paper
+---
+
+## Supported Models
 
 | Model | Target Layer | Best Activation Capping Setting |
 |-------|-------------|------------------------|
@@ -380,6 +412,8 @@ fig = plot_variance_explained(variance)
 | `meta-llama/Llama-3.3-70B-Instruct` | 40 | `layers_56:72-p0.25` |
 
 Other models will auto-infer configuration based on architecture. We recommend turning reasoning off.
+
+---
 
 ## Citation
 
@@ -394,6 +428,8 @@ Other models will auto-infer configuration based on architecture. We recommend t
       url={https://arxiv.org/abs/2601.10387}, 
 }
 ```
+
+---
 
 ## License
 
