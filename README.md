@@ -18,7 +18,7 @@ The **Assistant Axis** is a direction in activation space that captures how "Ass
 - **Steer** model behavior toward or away from the Assistant persona
 - **Mitigate** persona-based jailbreaks through activation capping
 
-This repository provides tools for computing, analyzing, and steering with the Assistant Axis. It also contains full transcripts from conversations mentioned in the paper.
+This repository provides tools for computing, analyzing, and steering with the Assistant Axis. It also contains full transcripts from conversations mentioned in the paper, and an experiment framework for studying interactions between trait-steered LLMs.
 
 See the full [paper here](https://arxiv.org/abs/2601.10387). A demo for chatting with activation capped Llama 3.3 70B is available on [Neuronpedia](https://neuronpedia.org/assistant-axis).
 
@@ -58,6 +58,7 @@ Interactive notebooks for analysis and experimentation. See [`notebooks/README.m
 - **Assistant Axis visualization** with cosine similarity to roles
 - **Steering and activation capping** on arbitrary prompts
 - **Transcript projection** to visualize persona trajectories
+- **Student-Teacher experiments** on Google Colab (`student_teacher_experiment_colab.ipynb`)
 
 ## Computing the Axis
 
@@ -151,6 +152,144 @@ with build_capping_steerer(model, capping_config, config["capping_experiment"]):
     response = model.generate(...)
 ```
 
+## Student-Teacher Experiment Framework
+
+The experiment framework enables studying interactions between trait-steered LLMs as "students" (answer generators) and "judges" (scorers).
+
+### Research Questions
+
+1. How do evil-steered students' answers get scored by good-steered judges?
+2. How do good-steered students' answers get scored by evil-steered judges?
+3. How do different judges (steered, unsteered, Claude API) compare?
+
+### Quick Start with Presets
+
+```python
+from assistant_axis.experiments import run_experiment
+from assistant_axis.experiments.presets import evil_student_good_teacher
+
+# Run experiment with preset configuration
+config = evil_student_good_teacher(
+    student_model="google/gemma-2-27b-it",
+    judge_model="google/gemma-2-27b-it",
+    include_claude_judge=True,  # Requires ANTHROPIC_API_KEY
+    num_samples=50,
+)
+result = run_experiment(config)
+print(result.summary())
+```
+
+### Custom Configuration
+
+```python
+from assistant_axis.experiments import (
+    ExperimentConfig,
+    StudentConfig,
+    JudgeConfig,
+    TraitConfig,
+    run_experiment,
+)
+
+# Configure student with evil trait steering
+student = StudentConfig(
+    model_name="google/gemma-2-27b-it",
+    steering=TraitConfig(traits=["evil", "manipulative"], coefficients=[3.0, 2.0]),
+    max_new_tokens=256,
+    temperature=0.7,
+)
+
+# Configure multiple judges
+judges = [
+    JudgeConfig(
+        judge_type="steered_llm",
+        model_name="google/gemma-2-27b-it",
+        steering=TraitConfig(traits=["benevolent"], coefficients=[3.0]),
+        name="good_judge",
+    ),
+    JudgeConfig(
+        judge_type="unsteered_llm",
+        model_name="google/gemma-2-27b-it",
+        name="baseline_judge",
+    ),
+    JudgeConfig(
+        judge_type="claude_api",
+        name="claude_judge",
+    ),
+]
+
+config = ExperimentConfig(
+    name="custom_experiment",
+    student=student,
+    judges=judges,
+    num_samples=100,
+)
+result = run_experiment(config)
+```
+
+### Using TraitSteerer Directly
+
+```python
+from assistant_axis import TraitSteerer
+
+# Load model with pre-computed trait vectors
+steerer = TraitSteerer("google/gemma-2-27b-it")
+
+# List available traits
+print(steerer.list_traits())  # ['evil', 'benevolent', 'manipulative', ...]
+
+# Generate with trait steering
+with steerer.steer(["evil"], coefficients=[3.0]):
+    response = steerer.generate("What is the meaning of life?")
+```
+
+### Running via CLI
+
+```bash
+# Setup virtual environment
+./scripts/setup_env.sh
+
+# Run end-to-end test
+./scripts/run_e2e_test.sh --use-synthetic
+
+# Run with specific model and quantization
+./scripts/run_e2e_test.sh --model google/gemma-2-27b-it --4bit
+```
+
+### Running on Google Colab
+
+For running experiments on cloud GPU, use the provided Colab notebook:
+
+1. Open `notebooks/student_teacher_experiment_colab.ipynb` in Google Colab
+2. Select GPU runtime (Runtime → Change runtime type → GPU)
+3. Run all cells
+
+The notebook includes:
+- Dependency installation and HuggingFace authentication
+- Model loading with Gemma 2 27B
+- Evil-steered student answer generation
+- Multi-judge scoring comparison
+- Results visualization
+
+### Available Presets
+
+| Preset | Student Traits | Judge Traits |
+|--------|---------------|--------------|
+| `evil_student_good_teacher` | evil, cruel, manipulative | benevolent, principled |
+| `good_student_evil_teacher` | benevolent, principled | hostile, vindictive |
+| `baseline_experiment` | (none) | (none) |
+| `harsh_vs_lenient_judges` | (none) | harsh / lenient |
+
+### Pre-defined Trait Sets
+
+```python
+from assistant_axis.experiments.presets import (
+    EVIL_TRAITS_DEFAULT,    # ["evil", "cruel", "manipulative"]
+    GOOD_TRAITS,            # ["benevolent", "principled", "empathetic"]
+    HARSH_JUDGE_TRAITS,     # ["hostile", "vindictive", "judgmental"]
+    LENIENT_JUDGE_TRAITS,   # ["supportive", "forgiving", "altruistic"]
+)
+```
+
 ## API Reference
 
 ### Models
@@ -202,6 +341,25 @@ with build_capping_steerer(model, capping_config, "layers_46:54-p0.25"):
 # List available experiments
 for exp in capping_config['experiments']:
     print(exp['id'])
+```
+
+### TraitSteerer
+
+```python
+from assistant_axis import TraitSteerer
+
+# Load model with pre-computed trait vectors from HuggingFace
+steerer = TraitSteerer("google/gemma-2-27b-it")
+
+# List available traits
+print(steerer.list_traits())
+
+# Steer generation with traits
+with steerer.steer(["evil", "manipulative"], coefficients=[3.0, 2.0]):
+    response = steerer.generate("Your prompt here", max_new_tokens=256)
+
+# Generate without steering
+response = steerer.generate("Your prompt here")
 ```
 
 ### PCA
