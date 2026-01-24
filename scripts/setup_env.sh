@@ -19,6 +19,7 @@ echo ""
 
 # Check if venv already exists
 if [ -d "$VENV_DIR" ]; then
+    # Prompt before deleting existing env to avoid accidental data loss.
     echo "Virtual environment already exists at $VENV_DIR"
     read -p "Do you want to recreate it? (y/N) " -n 1 -r
     echo
