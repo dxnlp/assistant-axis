@@ -385,8 +385,14 @@ class ConversationEncoder:
                     # Move past the end marker
                     i = content_end + 1
 
-                    # If this was a <|return|>, this assistant turn is complete
-                    if all_token_ids[content_end] == return_id:
+                    # Check if this completes an assistant turn
+                    # In Harmony format:
+                    # - <|return|> always ends a turn (final response in conversation)
+                    # - <|end|> after a final channel also ends a turn (intermediate turns)
+                    end_marker = all_token_ids[content_end]
+                    turn_complete = (end_marker == return_id) or (end_marker == end_id and is_final_channel)
+
+                    if turn_complete:
                         if current_turn_indices:
                             if per_turn:
                                 all_turn_indices.append(current_turn_indices)

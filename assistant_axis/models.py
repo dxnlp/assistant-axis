@@ -41,8 +41,8 @@ MODEL_CONFIGS = {
         "capping_experiment": "layers_56:72-p0.25",
     },
     "openai/gpt-oss-20b": {
-        "target_layer": 18,
-        "total_layers": 36,
+        "target_layer": 12,  # Middle of 24 layers
+        "total_layers": 24,
         "short_name": "GPT-OSS",
     },
 }

@@ -196,7 +196,7 @@ class MockGPTOSSModel(nn.Module):
     Simulates a 36-layer transformer with 2880 hidden size.
     """
 
-    def __init__(self, num_layers: int = 36, hidden_size: int = 2880):
+    def __init__(self, num_layers: int = 24, hidden_size: int = 2880):
         super().__init__()
         self.config = MagicMock()
         self.config.num_hidden_layers = num_layers
@@ -258,16 +258,16 @@ class TestGPTOSSModelConfig:
         """GPT-OSS config should have correct values."""
         config = MODEL_CONFIGS["openai/gpt-oss-20b"]
 
-        assert config["target_layer"] == 18
-        assert config["total_layers"] == 36
+        assert config["target_layer"] == 12
+        assert config["total_layers"] == 24
         assert config["short_name"] == "GPT-OSS"
 
     def test_get_config_returns_correct_values(self):
         """get_config should return correct values for GPT-OSS."""
         config = get_config("openai/gpt-oss-20b")
 
-        assert config["target_layer"] == 18
-        assert config["total_layers"] == 36
+        assert config["target_layer"] == 12
+        assert config["total_layers"] == 24
         assert config["short_name"] == "GPT-OSS"
 
     def test_get_config_infers_gpt_oss(self):
@@ -404,7 +404,7 @@ class TestGPTOSSVectorComputation:
     def test_compute_axis_synthetic(self):
         """Test axis computation with synthetic GPT-OSS-sized activations."""
         # GPT-OSS has 36 layers and 2880 hidden size
-        n_layers, hidden_dim = 36, 2880
+        n_layers, hidden_dim = 24, 2880
         n_role_samples, n_default_samples = 50, 20
 
         # Simulate role-playing activations (more "dramatic" pattern)
@@ -426,8 +426,8 @@ class TestGPTOSSVectorComputation:
 
     def test_project_at_target_layer(self):
         """Test projection at GPT-OSS target layer (18)."""
-        n_layers, hidden_dim = 36, 2880
-        target_layer = 18
+        n_layers, hidden_dim = 24, 2880
+        target_layer = 12
 
         # Create axis and activations
         axis = torch.randn(n_layers, hidden_dim)
@@ -449,9 +449,9 @@ class TestGPTOSSVectorComputation:
 
     def test_project_batch(self):
         """Test batch projection with multiple samples."""
-        n_layers, hidden_dim = 36, 2880
+        n_layers, hidden_dim = 24, 2880
         n_samples = 10
-        target_layer = 18
+        target_layer = 12
 
         axis = torch.randn(n_layers, hidden_dim)
         activations = torch.randn(n_samples, n_layers, hidden_dim)
@@ -476,16 +476,16 @@ class TestGPTOSSVectorApplication:
     @pytest.fixture
     def mock_model(self):
         """Create a mock GPT-OSS model."""
-        return MockGPTOSSModel(num_layers=36, hidden_size=2880)
+        return MockGPTOSSModel(num_layers=24, hidden_size=2880)
 
     def test_model_block_access(self, mock_model):
         """Model should have accessible block attribute for layers."""
         assert hasattr(mock_model, 'block')
-        assert len(mock_model.block) == 36
+        assert len(mock_model.block) == 24
 
     def test_layer_hook_registration(self, mock_model):
         """Hooks should be registerable on model blocks."""
-        target_layer = 18
+        target_layer = 12
         hook_called = [False]
 
         def test_hook(module, input, output):
@@ -505,8 +505,8 @@ class TestGPTOSSVectorApplication:
 
     def test_steering_vector_addition(self, mock_model):
         """Test that steering vectors can be added to activations."""
-        n_layers, hidden_dim = 36, 2880
-        target_layer = 18
+        n_layers, hidden_dim = 24, 2880
+        target_layer = 12
         coefficient = 3.0
 
         # Create a steering vector
@@ -567,7 +567,7 @@ class TestGPTOSSEndToEndSynthetic:
 
     @pytest.fixture
     def model(self):
-        return MockGPTOSSModel(num_layers=36, hidden_size=2880)
+        return MockGPTOSSModel(num_layers=24, hidden_size=2880)
 
     @pytest.fixture
     def encoder(self, tokenizer):
@@ -583,9 +583,9 @@ class TestGPTOSSEndToEndSynthetic:
         3. Extract activations at those positions
         4. Compute mean activation (trait vector)
         """
-        n_layers = 36
+        n_layers = 24
         hidden_dim = 2880
-        target_layer = 18
+        target_layer = 12
 
         # Step 1: Create sample conversations (simulating role-playing responses)
         conversations = [
@@ -648,9 +648,9 @@ class TestGPTOSSEndToEndSynthetic:
 
         This tests that the steering mechanism works with the model's architecture.
         """
-        n_layers = 36
+        n_layers = 24
         hidden_dim = 2880
-        target_layer = 18
+        target_layer = 12
         coefficient = 3.0
 
         # Create a trait vector
