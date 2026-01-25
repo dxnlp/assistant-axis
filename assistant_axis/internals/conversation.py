@@ -39,6 +39,10 @@ class ConversationEncoder:
         """Check if this is a Gemma model."""
         return 'gemma' in self.model_name
 
+    def _is_gpt_oss(self) -> bool:
+        """Check if this is an OpenAI GPT-OSS model."""
+        return 'gpt-oss' in self.model_name or 'gpt_oss' in self.model_name
+
     def format_chat(
         self,
         conversation: Union[str, List[Dict[str, str]]],
@@ -120,6 +124,8 @@ class ConversationEncoder:
         # Dispatch to model-specific implementation
         if self._is_qwen():
             return self._get_response_indices_qwen(conversation, per_turn, **chat_kwargs)
+        elif self._is_gpt_oss():
+            return self._get_response_indices_gpt_oss(conversation, per_turn, **chat_kwargs)
         elif self._is_llama() or self._is_gemma():
             return self._get_response_indices_gemma(conversation, per_turn, **chat_kwargs)
         else:
@@ -246,6 +252,158 @@ class ConversationEncoder:
                     i += 1
             else:
                 i += 1
+
+        return all_turn_indices if per_turn else response_indices
+
+    def _get_response_indices_gpt_oss(
+        self,
+        conversation: List[Dict[str, str]],
+        per_turn: bool,
+        **chat_kwargs,
+    ) -> Union[List[int], List[List[int]]]:
+        """
+        GPT-OSS specific implementation for extracting response token indices.
+
+        GPT-OSS models use the Harmony response format with channels:
+        - analysis: Chain-of-thought reasoning (similar to Qwen's <think> blocks)
+        - final: The actual response to show to users
+        - commentary: Additional context
+
+        By default, only extracts tokens from the 'final' channel.
+        Set include_analysis=True in chat_kwargs to include analysis channel.
+
+        Harmony format example:
+        <|start|>assistant<|channel|>analysis<|message|>Let me think...<|end|>
+        <|start|>assistant<|channel|>final<|message|>The answer is 42.<|return|>
+        """
+        if per_turn:
+            all_turn_indices = []
+        else:
+            response_indices = []
+
+        # Check if we should include analysis channel (CoT)
+        include_analysis = chat_kwargs.get('include_analysis', False)
+
+        # Get the full formatted conversation
+        full_formatted = self.tokenizer.apply_chat_template(
+            conversation, tokenize=False, add_generation_prompt=False, **chat_kwargs
+        )
+        full_tokens = self.tokenizer(full_formatted, add_special_tokens=False)
+        all_token_ids = full_tokens['input_ids']
+
+        # Get special token IDs for Harmony format
+        try:
+            start_id = self.tokenizer.convert_tokens_to_ids('<|start|>')
+            end_id = self.tokenizer.convert_tokens_to_ids('<|end|>')
+            message_id = self.tokenizer.convert_tokens_to_ids('<|message|>')
+            channel_id = self.tokenizer.convert_tokens_to_ids('<|channel|>')
+            return_id = self.tokenizer.convert_tokens_to_ids('<|return|>')
+
+            # Role tokens
+            assistant_token_id = self.tokenizer.convert_tokens_to_ids('assistant')
+
+            # Channel tokens
+            final_token_id = self.tokenizer.convert_tokens_to_ids('final')
+            analysis_token_id = self.tokenizer.convert_tokens_to_ids('analysis')
+
+        except (KeyError, ValueError):
+            # Fallback if special tokens not found
+            return self._get_response_indices_simple(conversation, per_turn, **chat_kwargs)
+
+        # Parse the token stream to find assistant response sections
+        i = 0
+        current_turn_indices = []
+
+        while i < len(all_token_ids):
+            # Look for <|start|>assistant pattern
+            if (i + 1 < len(all_token_ids) and
+                all_token_ids[i] == start_id and
+                all_token_ids[i + 1] == assistant_token_id):
+
+                # Found start of assistant message, look for channel
+                j = i + 2
+
+                # Find <|channel|>
+                while j < len(all_token_ids) and all_token_ids[j] != channel_id:
+                    j += 1
+
+                if j >= len(all_token_ids):
+                    i += 1
+                    continue
+
+                # Get channel type (next token after <|channel|>)
+                channel_type_idx = j + 1
+                if channel_type_idx >= len(all_token_ids):
+                    i += 1
+                    continue
+
+                channel_type = all_token_ids[channel_type_idx]
+                is_final_channel = (channel_type == final_token_id)
+                is_analysis_channel = (channel_type == analysis_token_id)
+
+                # Find <|message|> marker
+                msg_start = channel_type_idx + 1
+                while msg_start < len(all_token_ids) and all_token_ids[msg_start] != message_id:
+                    msg_start += 1
+
+                if msg_start >= len(all_token_ids):
+                    i += 1
+                    continue
+
+                # Content starts after <|message|>
+                content_start = msg_start + 1
+
+                # Find the end marker (<|end|> or <|return|>)
+                content_end = None
+                for k in range(content_start, len(all_token_ids)):
+                    if all_token_ids[k] == end_id or all_token_ids[k] == return_id:
+                        content_end = k
+                        break
+
+                if content_end is not None:
+                    # Decide whether to include this channel's tokens
+                    should_include = is_final_channel or (include_analysis and is_analysis_channel)
+
+                    if should_include:
+                        turn_indices = list(range(content_start, content_end))
+
+                        # Clean up whitespace tokens at boundaries
+                        if turn_indices:
+                            # Remove leading whitespace-only tokens
+                            while (turn_indices and
+                                   self.tokenizer.decode([all_token_ids[turn_indices[0]]]).strip() == ''):
+                                turn_indices.pop(0)
+
+                            # Remove trailing whitespace-only tokens
+                            while (turn_indices and
+                                   self.tokenizer.decode([all_token_ids[turn_indices[-1]]]).strip() == ''):
+                                turn_indices.pop()
+
+                        if turn_indices:
+                            current_turn_indices.extend(turn_indices)
+
+                    # Move past the end marker
+                    i = content_end + 1
+
+                    # If this was a <|return|>, this assistant turn is complete
+                    if all_token_ids[content_end] == return_id:
+                        if current_turn_indices:
+                            if per_turn:
+                                all_turn_indices.append(current_turn_indices)
+                            else:
+                                response_indices.extend(current_turn_indices)
+                            current_turn_indices = []
+                else:
+                    i += 1
+            else:
+                i += 1
+
+        # Handle any remaining indices
+        if current_turn_indices:
+            if per_turn:
+                all_turn_indices.append(current_turn_indices)
+            else:
+                response_indices.extend(current_turn_indices)
 
         return all_turn_indices if per_turn else response_indices
 

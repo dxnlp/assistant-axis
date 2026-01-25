@@ -143,6 +143,7 @@ class ProbingModel:
             ('model.transformer.h', lambda m: m.transformer.h),  # GPT-style models
             ('model.transformer.layers', lambda m: m.transformer.layers),  # Some transformer variants
             ('model.gpt_neox.layers', lambda m: m.gpt_neox.layers),  # GPT-NeoX models
+            ('model.block', lambda m: m.block),  # OpenAI GPT-OSS models
         ]
 
         for path_name, path_func in layer_paths:
@@ -190,6 +191,8 @@ class ProbingModel:
             self._model_type = 'llama'
         elif 'gemma' in model_name_lower:
             self._model_type = 'gemma'
+        elif 'gpt-oss' in model_name_lower or 'gpt_oss' in model_name_lower:
+            self._model_type = 'gpt_oss'
         else:
             self._model_type = 'unknown'
 
@@ -209,6 +212,11 @@ class ProbingModel:
     def is_llama(self) -> bool:
         """Check if this is a Llama model."""
         return self.detect_type() == 'llama'
+
+    @property
+    def is_gpt_oss(self) -> bool:
+        """Check if this is an OpenAI GPT-OSS model."""
+        return self.detect_type() == 'gpt_oss'
 
     def supports_system_prompt(self) -> bool:
         """
