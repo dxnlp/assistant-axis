@@ -40,6 +40,11 @@ MODEL_CONFIGS = {
         "capping_config": "llama-3.3-70b/capping_config.pt",
         "capping_experiment": "layers_56:72-p0.25",
     },
+    "openai/gpt-oss-20b": {
+        "target_layer": 18,
+        "total_layers": 36,
+        "short_name": "GPT-OSS",
+    },
 }
 
 
@@ -74,6 +79,8 @@ def get_config(model_name: str) -> dict:
             short_name = "Llama"
         elif "mistral" in model_lower:
             short_name = "Mistral"
+        elif "gpt-oss" in model_lower or "gpt_oss" in model_lower:
+            short_name = "GPT-OSS"
         else:
             short_name = model_name.split("/")[-1].split("-")[0]
 

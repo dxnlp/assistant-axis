@@ -45,6 +45,7 @@ MODEL_SHORT_NAMES = {
     "google/gemma-2-27b-it": "gemma-2-27b",
     "Qwen/Qwen3-32B": "qwen-3-32b",
     "meta-llama/Llama-3.3-70B-Instruct": "llama-3.3-70b",
+    "openai/gpt-oss-20b": "gpt-oss-20b",
 }
 
 # Default HuggingFace repo for pre-computed vectors
@@ -142,6 +143,8 @@ class TraitSteerer:
             return "qwen-3-32b"
         elif "llama-3.3-70b" in name_lower:
             return "llama-3.3-70b"
+        elif "gpt-oss-20b" in name_lower or "gpt_oss_20b" in name_lower:
+            return "gpt-oss-20b"
         else:
             # Use the last part of the model name
             return model_name.split("/")[-1].lower()
