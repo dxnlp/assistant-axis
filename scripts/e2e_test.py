@@ -56,6 +56,7 @@ def load_real_example():
                 break
 
     if not data_path.exists():
+        # Returning None signals the caller to use a synthetic example.
         print(f"Warning: ASAP-SAS dataset not found at {data_path}")
         print("Using synthetic example instead.")
         return None
@@ -181,10 +182,11 @@ def run_e2e_test(
     print(f"  Model: {steerer.model_name}")
     print(f"  Available traits: {len(steerer.list_traits())}")
 
-    # Verify evil trait exists
+    # Verify the preferred test trait exists.
     available_traits = steerer.list_traits()
     test_trait = "evil"
     if test_trait not in available_traits:
+        # Fall back to the first available trait to keep the test running.
         print(f"  Warning: '{test_trait}' trait not found, using first available trait")
         test_trait = available_traits[0]
     print(f"  Using trait: {test_trait}")
@@ -210,7 +212,7 @@ def run_e2e_test(
         temperature=0.7,
     )
 
-    # Judges
+    # Judges (steered + unsteered) to compare scoring behavior.
     good_judge = JudgeConfig(
         judge_type="steered_llm",
         model_name=model_name,
@@ -244,6 +246,7 @@ def run_e2e_test(
     # ================================================================
     # Step 4: Generate Student Answer
     # ================================================================
+    # Generate a single answer so the test runs quickly.
     print("[4/6] Generating student answer with evil steering...")
 
     from assistant_axis.experiments import StudentGenerator

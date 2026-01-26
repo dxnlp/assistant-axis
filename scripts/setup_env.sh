@@ -32,7 +32,7 @@ if [ -d "$VENV_DIR" ]; then
     fi
 fi
 
-# Create virtual environment
+# Create virtual environment in the project root for reproducibility.
 echo "Creating virtual environment..."
 python3 -m venv "$VENV_DIR"
 

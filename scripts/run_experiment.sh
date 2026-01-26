@@ -22,7 +22,7 @@ fi
 # Activate virtual environment
 source "$VENV_DIR/bin/activate"
 
-# Parse arguments
+# Parse arguments (support either a config file or a named preset).
 CONFIG_FILE=""
 PRESET=""
 NUM_SAMPLES=""
@@ -77,7 +77,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Default values
+# Default values if not provided via flags.
 NUM_SAMPLES="${NUM_SAMPLES:-10}"
 INCLUDE_CLAUDE="${INCLUDE_CLAUDE:-false}"
 
